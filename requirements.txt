@@ -3,14 +3,14 @@
 # See the LICENSE file in the project root for details.
 
 discord.py==2.7.1
-pymongo==4.20.1
+pymongo==4.20.2
 python-dotenv==1.2.4
 motor==3.7.1
 aiohttp==3.14.5
 pytz==2026.6
 python-dateutil==4.0.0
 google-generativeai==0.8.6
-google-genai==3.6.1
+google-genai==3.7.0
 
 flake8==7.5.0
 black==26.10.1
