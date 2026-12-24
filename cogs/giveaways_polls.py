@@ -32,6 +32,7 @@ from discord import (
 from discord.ext import commands, tasks
 from discord.ui import Button, View
 
+from core import christmas as xmas  # 🎄 CHRISTMAS
 from core import config as cfg
 from core import economyHelperFuncs as econ
 from core import errors, state
@@ -1119,6 +1120,8 @@ class GiveawaysPolls(commands.Cog):
                 uid_list.append(uid)
         if not uid_list:
             return await ctx.send("❌ No valid users found. Mention users or provide their IDs.")
+        # Public, and acknowledged right away: with many users this takes longer than the 3 seconds Discord waits
+        await ctx.defer(ephemeral=False)
         results = []
         for uid in uid_list:
             member = ctx.guild.get_member(uid)
@@ -1128,29 +1131,28 @@ class GiveawaysPolls(commands.Cog):
             await state.economy_col.update_one({"_id": f"{ctx.guild.id}-{uid}"}, {"$set": {"bank": new_bank}})
             await perms.log_action(ctx, f"Added 🪙 {coins:,} to {display}'s bank.", user_id=uid, action_type="AddMoney")
             results.append(f"✅ {display} -> new bank: **{new_bank:,}**")
-        await ctx.send(f"Added 🪙 **{coins:,}** to {len(uid_list)} user(s):\n" + "\n".join(results))
+        await ctx.send(f"Added 🪙 **{coins:,}** to {len(uid_list)} user(s):\n" + "\n".join(results), ephemeral=False)
 
     @addmoney.error
     async def addmoney_error(self, ctx, error):
+        """Errors are public like the command itself (send_hybrid_error would make them ephemeral)."""
         try:
             if isinstance(error, commands.CheckFailure):
                 return
             prefix = await self.bot.get_prefix(ctx.message)
             if isinstance(error, commands.BadArgument):
-                return await errors.send_hybrid_error(
-                    ctx,
-                    content=f"❌ Invalid arguments. Usage: `{prefix}addmoney <amount> @user1 @user2 ...`\nExample: `{prefix}addmoney 100 @User1 @User2`",
+                return await ctx.send(
+                    f"❌ Invalid arguments. Usage: `{prefix}addmoney <amount> @user1 @user2 ...`\nExample: `{prefix}addmoney 100 @User1 @User2`",
                 )
             elif isinstance(error, commands.MissingRequiredArgument):
-                return await errors.send_hybrid_error(
-                    ctx,
-                    content=f"❌ Missing arguments. Usage: `{prefix}addmoney <amount> @user1 @user2 ...`\nExample: `{prefix}addmoney 100 @User1 @User2`",
+                return await ctx.send(
+                    f"❌ Missing arguments. Usage: `{prefix}addmoney <amount> @user1 @user2 ...`\nExample: `{prefix}addmoney 100 @User1 @User2`",
                 )
             else:
                 root_error = errors.unwrap_command_error(error)
                 print(f"[ERROR] addmoney_error: {root_error}")
                 traceback.print_exception(type(root_error), root_error, root_error.__traceback__)
-                return await errors.send_hybrid_error(ctx, content="⚠️ An unexpected error occurred.")
+                return await ctx.send("⚠️ An unexpected error occurred.")
         except Exception as e:
             print(f"[addmoney_error] {e}")
 
@@ -1269,6 +1271,7 @@ class GiveawaysPolls(commands.Cog):
         if message:
             embed.add_field(name="💬 Message", value=message, inline=False)
         embed.set_footer(text=f"Dropped by {ctx.author}", icon_url=ctx.author.display_avatar.url)
+        xmas.decorate(embed)  # 🎄 CHRISTMAS
         view = DropClaimView()
         role_ping = f"<@&{role_id}>" if is_staff and role_id else ""
         try:

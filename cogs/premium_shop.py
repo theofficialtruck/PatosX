@@ -41,6 +41,7 @@ from datetime import UTC, datetime, timedelta
 import discord
 from discord.ext import commands, tasks
 
+from core import christmas as xmas  # 🎄 CHRISTMAS
 from core import config as cfg
 from core import economyHelperFuncs as econ
 from core import state
@@ -152,6 +153,7 @@ def build_embed(items: list[dict], closes_at: datetime, *, closed: bool = False)
             value=f"{spec['description']}\n{stock_text}",
             inline=False,
         )
+    xmas.decorate(embed)  # 🎄 CHRISTMAS
     return embed
 
 

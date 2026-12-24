@@ -35,6 +35,7 @@ import aiohttp
 import discord
 from discord.ext import commands, tasks
 
+from core import christmas as xmas  # 🎄 CHRISTMAS
 from core import config as cfg
 from core import duckMemoryHelperFuncs as mem
 from core import permsHelperFuncs as perms
@@ -1419,6 +1420,7 @@ async def _ask_duck_gpt(ctx, prompt: str) -> str:
         + long_term_note(memory)
         + memory_note
     )
+    system_prompt += xmas.ai_note()  # 🎄 CHRISTMAS
     owner_asking = asks_about_owner(prompt)
     if owner_asking:
         system_prompt += owner_note(ctx.author.id, ctx.author.display_name)
@@ -1541,6 +1543,7 @@ class DuckGPT(commands.Cog):
             # used to disappear while the duck was still thinking.
             async with message.channel.typing():
                 reply = sanitize_duck_text(await ask_duck_gpt(ctx, prompt), message.guild)
+                reply = xmas.ai_reply(reply)  # 🎄 CHRISTMAS
                 # allowed_mentions.none() is the hard guarantee: even if text got past the sanitiser, Discord
                 # is told to ping nobody (no @everyone / @here, users, roles or the replied-to author).
                 await message.reply(reply, allowed_mentions=discord.AllowedMentions.none())

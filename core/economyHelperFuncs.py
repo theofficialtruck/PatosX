@@ -31,6 +31,7 @@ from datetime import UTC, datetime, timedelta
 import discord
 from pymongo.errors import DuplicateKeyError
 
+from core import christmas as xmas  # 🎄 CHRISTMAS
 from core import config as cfg
 from core import state
 
@@ -770,6 +771,7 @@ async def check_and_award_monthly_rewards(ctx_or_channel, guild: discord.Guild, 
             {"$set": {f"claimed.{goal['key']}": True for goal in newly_completed}},
         )
         total_reward = sum(goal["reward"] for goal in newly_completed)
+        total_reward, _ = xmas.boost(total_reward)  # 🎄 CHRISTMAS
         # Credited directly rather than via add_balance() so payouts don't feed back into
         # (and inflate) the coins_collected counter they may have just helped complete.
         await state.economy_col.update_one(
@@ -782,10 +784,13 @@ async def check_and_award_monthly_rewards(ctx_or_channel, guild: discord.Guild, 
             upsert=True,
         )
         for goal in newly_completed:
+            reward = goal["reward"]
+            reward, bonus = xmas.boost(reward)  # 🎄 CHRISTMAS
             announcement = (
                 f"{goal['emoji']} {member.mention} completed the monthly goal **{goal['title']}** "
-                f"and earned **{goal['reward']} coins**!"
+                f"and earned **{reward} coins**!"
             )
+            announcement += xmas.note(bonus)  # 🎄 CHRISTMAS
             try:
                 if hasattr(ctx_or_channel, "send"):
                     await ctx_or_channel.send(announcement)

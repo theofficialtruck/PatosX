@@ -45,6 +45,7 @@ from cogs.guildcfg import GuildConfig
 from cogs.info import Info
 from cogs.jobs_gathering import JobsGathering
 from cogs.moderation import Moderation
+from cogs.qotd import Qotd
 from cogs.shop import Shop
 from cogs.staff_management import StaffManagement
 from cogs.stickynotes import StickyNotes
@@ -63,6 +64,12 @@ def no_local_ai(monkeypatch):
     monkeypatch.setattr(cfg, "LOCAL_AI_ENABLED", False)
     monkeypatch.setattr(duckgpt, "_local_ai_skip_until", 0.0)
     monkeypatch.setattr(duckgpt, "_recent_messages", {})  # each test starts a fresh conversation
+
+
+@pytest.fixture(autouse=True)  # 🎄 CHRISTMAS
+def no_christmas_theme(monkeypatch):  # 🎄 CHRISTMAS
+    """The other tests check the normal amounts; test_christmas.py turns the theme on."""  # 🎄 CHRISTMAS
+    monkeypatch.setattr("core.christmas.CHRISTMAS_ENABLED", False)  # 🎄 CHRISTMAS
 
 
 class FakeMemoryCollection:
@@ -165,6 +172,11 @@ async def jobs_cog(bot):
 @pytest.fixture
 async def moderation_cog(bot):
     return await _attach(bot, Moderation)
+
+
+@pytest.fixture
+async def qotd_cog(bot):
+    return await _attach(bot, Qotd)
 
 
 @pytest.fixture

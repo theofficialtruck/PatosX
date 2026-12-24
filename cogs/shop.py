@@ -24,6 +24,7 @@ from discord import (
 )
 from discord.ext import commands
 
+from core import christmas as xmas  # 🎄 CHRISTMAS
 from core import config as cfg
 from core import economyHelperFuncs as econ
 from core import permsHelperFuncs as perms
@@ -517,6 +518,8 @@ async def prompt_for_role(ctx):
 
 class Shop(commands.Cog):
     """Shop browsing/purchasing/refunds, per-guild shop item management, inventory, and shop seeding."""
+
+    cog_before_invoke = xmas.cog_before_invoke  # 🎄 CHRISTMAS
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot

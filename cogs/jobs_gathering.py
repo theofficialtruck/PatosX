@@ -29,6 +29,7 @@ from discord import (
 )
 from discord.ext import commands
 
+from core import christmas as xmas  # 🎄 CHRISTMAS
 from core import config as cfg
 from core import economyHelperFuncs as econ
 from core import errors, state
@@ -84,6 +85,8 @@ _ATTACK_MESSAGES = [
 
 class JobsGathering(commands.Cog):
     """Jobs and gathering activities: choosejob/work/jobstatus, fish/swim/hunt/mine/dig/bugcatch, crime and attack."""
+
+    cog_before_invoke = xmas.cog_before_invoke  # 🎄 CHRISTMAS
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -186,6 +189,7 @@ class JobsGathering(commands.Cog):
             low = int(low * multiplier)
             high = int(high * multiplier)
             earned = random.randint(low, high)
+            earned, bonus = xmas.boost(earned)  # 🎄 CHRISTMAS
             await econ.add_balance(ctx.author.id, ctx.guild.id, earned)
             effective_ts = datetime.now(UTC) - timedelta(
                 seconds=int(3600 * (1 - cooldown_reduction)) + nitro_reduction_seconds
@@ -198,6 +202,7 @@ class JobsGathering(commands.Cog):
                 msg += f"\n🍪 **{cookie['name']} consumed!** {cookie['blurb']}"
             if tool_break_notice:
                 msg += tool_break_notice
+            msg += xmas.note(bonus)  # 🎄 CHRISTMAS
             await ctx.send(msg)
         except Exception as e:
             await ctx.send(
@@ -384,6 +389,7 @@ class JobsGathering(commands.Cog):
                 return await ctx.send(f"🐟 You tried fishing, but came up empty handed!{tool_break_notice}")
             catch = random.choice(cfg.fishes)
             coins_earned = int(catch[1] * (1 + luck_buff))
+            coins_earned, bonus = xmas.boost(coins_earned)  # 🎄 CHRISTMAS
             await econ.add_balance(ctx.author.id, ctx.guild.id, coins_earned)
             await state.economy_col.update_one(
                 {"_id": user_id}, {"$set": {"inventory": inventory, "last_fished": now.isoformat()}}
@@ -391,6 +397,7 @@ class JobsGathering(commands.Cog):
             msg = f"🎣 You caught a **{catch[0]}** and earned **{coins_earned} coins**!"
             if tool_break_notice:
                 msg += tool_break_notice
+            msg += xmas.note(bonus)  # 🎄 CHRISTMAS
             await ctx.send(msg)
             await xp.increment_badge_counter(str(ctx.guild.id), str(ctx.author.id), "fish_count")
             fresh_data = await econ.get_user(ctx, ctx.guild.id, ctx.author.id)
@@ -456,6 +463,7 @@ class JobsGathering(commands.Cog):
                 return await ctx.send(f"🌊 You dove deep, but found nothing this time!{tool_break_notice}")
             catch = random.choice(cfg.deep_ocean_fishes)
             coins_earned = int(catch[1] * (1 + luck_buff))
+            coins_earned, bonus = xmas.boost(coins_earned)  # 🎄 CHRISTMAS
             await econ.add_balance(ctx.author.id, ctx.guild.id, coins_earned)
             await state.economy_col.update_one(
                 {"_id": user_id}, {"$set": {"inventory": inventory, "last_swam": now.isoformat()}}
@@ -463,6 +471,7 @@ class JobsGathering(commands.Cog):
             msg = f"🤿 You swam into the deep ocean and found a **{catch[0]}**! You sold it immediately for **{coins_earned} coins**!"
             if tool_break_notice:
                 msg += tool_break_notice
+            msg += xmas.note(bonus)  # 🎄 CHRISTMAS
             await ctx.send(msg)
             await xp.increment_badge_counter(str(ctx.guild.id), str(ctx.author.id), "fish_count")
             fresh_data = await econ.get_user(ctx, ctx.guild.id, ctx.author.id)
@@ -536,14 +545,17 @@ class JobsGathering(commands.Cog):
         if v_doc.get("wallet", 0) < 300:
             return await ctx.send("❌ They don't have enough coins to steal from.")
         amount = random.randint(100, min(500, v_doc["wallet"], r_doc["wallet"]))
-        await econ.add_balance(ctx.author.id, ctx.guild.id, amount)
+        gained = amount
+        gained, bonus = xmas.boost(gained)  # 🎄 CHRISTMAS
+        await econ.add_balance(ctx.author.id, ctx.guild.id, gained)
         await econ.subtract_balance(member.id, ctx.guild.id, amount)
         await state.economy_col.update_one(
             {"_id": robber_id}, {"$set": {"rob_cooldown": (now + timedelta(hours=3)).isoformat()}}
         )
         await state.economy_col.update_one({"_id": victim_id}, {"$set": {"last_robbed": now.isoformat()}})
         template = random.choice(_ATTACK_MESSAGES)
-        msg = template.format(attacker=ctx.author.display_name, victim=member.display_name, amount=amount)
+        msg = template.format(attacker=ctx.author.display_name, victim=member.display_name, amount=gained)
+        msg += xmas.note(bonus)  # 🎄 CHRISTMAS
         await ctx.send(msg)
 
     @attack.error
@@ -630,6 +642,7 @@ class JobsGathering(commands.Cog):
             success = random.random() < adjusted_chance
             if success:
                 amount = random.randint(*conf["gain"])
+                amount, bonus = xmas.boost(amount)  # 🎄 CHRISTMAS
                 await econ.add_balance(ctx.author.id, ctx.guild.id, amount)
                 effective_crime_ts = now - timedelta(seconds=nitro_reduction_seconds)
                 await state.economy_col.update_one(
@@ -639,6 +652,7 @@ class JobsGathering(commands.Cog):
                 msg = f"💥 Crime successful! You earned **{amount} coins** via `{choice}` crime."
                 if lockpick_break_notice:
                     msg += lockpick_break_notice
+                msg += xmas.note(bonus)  # 🎄 CHRISTMAS
                 await ctx.send(msg)
             else:
                 fine = random.randint(*conf["fine"])
@@ -832,11 +846,13 @@ class JobsGathering(commands.Cog):
                     await ctx.send(nitro.farewell)
             bug_name, base_value = random.choice(cfg.bugs_to_catch)
             coins_earned = int(base_value * coins_multiplier)
+            coins_earned, bonus = xmas.boost(coins_earned)  # 🎄 CHRISTMAS
             await econ.add_balance(ctx.author.id, ctx.guild.id, coins_earned)
             await state.economy_col.update_one({"_id": user_id}, {"$set": {"inventory": inventory}})
             message = f"🪲 You caught **{bug_name}** and sold it immediately for **{coins_earned} coins**!"
             if net_broke:
                 message += "\n💥 Your **Butterfly Net** broke. Buy a new one with `.buy butterfly net`."
+            message += xmas.note(bonus)  # 🎄 CHRISTMAS
             await ctx.send(message)
             await xp.increment_badge_counter(str(ctx.guild.id), str(ctx.author.id), "bug_count")
             fresh_data = await econ.get_user(ctx, ctx.guild.id, ctx.author.id)
