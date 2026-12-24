@@ -91,7 +91,9 @@ class StaffPermissionSelect(ui.Select):
             SelectOption(label="Economy", value="economy", description="shop, addmoney, drop, etc."),
             SelectOption(label="Vanity", value="vanity", description="vanityroles, promoters"),
             SelectOption(label="Roles", value="roles", description="roleadd / claimable roles"),
-            SelectOption(label="Config Changes", value="config", description="configure / editconfig / viewconfig"),
+            SelectOption(
+                label="Config Changes", value="config", description="configure / editconfig / viewconfig / qotd"
+            ),
             SelectOption(label="Invites", value="invites", description="invitechannel / invites / invite removal"),
             SelectOption(label="Enable/Disable", value="toggle_commands", description="enable/disable/listdisabled"),
             SelectOption(label="Reaction Roles", value="reactionroles", description="reactionrole management"),
@@ -159,7 +161,7 @@ PERMISSION_COMMAND_MAP = {
     "economy": ["shop", "addmoney", "drop"],
     "vanity": ["vanityroles", "promoters"],
     "roles": ["roleadd", "claimableroles"],
-    "config": ["configure", "editconfig", "viewconfig"],
+    "config": ["configure", "editconfig", "viewconfig", "qotd"],
     "invites": ["invitechannel", "invites", "removeinvite"],
     "toggle_commands": ["enable", "disable", "listdisabled"],
     "reactionroles": ["reactionrole"],

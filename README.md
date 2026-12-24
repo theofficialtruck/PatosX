@@ -271,12 +271,14 @@ core/                       Shared services. No Discord commands live here.
   xpHelperFuncs.py          xp_earn decorator, on_command_completion body, badge definitions/awarding
   mathHelperFuncs.py        DuckGPT's exact math: finds the math in a message and calculates it safely
   duckMemoryHelperFuncs.py  DuckGPT's long term memory requests ("remember that...", "call me ...", "forget ...")
+  christmas.py              Seasonal Christmas theme, easy to switch off or remove (see below)
   errors.py                 error unwrapping, global error-handler bodies, send_hybrid_error/is_prefix
 cogs/                       One file per feature domain (see the table below)
   _base_cog.py              Copy-paste template for a new cog; skipped by the loader
 data/
   duckquiz_questions.py     Quiz question bank
   duckfacts.txt             Duck facts data file
+  qotd_questions.py         Built in questions for the question of the day
 tests/                      Pytest test suite (conftest.py holds the bot + per-cog fixtures)
 .github/workflows/          GitHub Actions workflows (CI)
 .env.example                Example environment template
@@ -328,13 +330,14 @@ feature domain rather than a file-size bucket.
 | Module | Owns |
 |---|---|
 | `config.py` | `.env` loading with the pytest bypass (missing required vars raise `ValueError` normally but are filled with `""` under pytest), `TOKEN`/`MONGO_URI`/API keys, `AUTHORIZED_USER_IDS`, `BOT_ADMIN_NAME`, `BEG_DONORS`, `DEBUG_COMMANDS`, catch tables, riddles, tool durabilities, quiz settings, the help-section command sets (`STAFF_HELP_COMMANDS` etc.), monthly goal definitions, boost message types. |
-| `state.py` | The single source of truth for mutable shared state: Mongo client/`db`, all 37 `*_col` collections (with the `_Dummy*` stubs used when no `MONGO_URI` is available), the aiohttp `session` (starts `None`), the `ThreadPoolExecutor`, `bot_locks`, `recent_errors`, and the invite cache + fetch queue. |
+| `state.py` | The single source of truth for mutable shared state: Mongo client/`db`, all 40 `*_col` collections (with the `_Dummy*` stubs used when no `MONGO_URI` is available), the aiohttp `session` (starts `None`), the `ThreadPoolExecutor`, `bot_locks`, `recent_errors`, and the invite cache + fetch queue. |
 | `permsHelperFuncs.py` | `staff_only`, `staffperm`/`check_staff_perm`, `is_staff_user`, `is_blacklisted`, `blacklist_barrier`, maintenance mode checks, the three global checks (`check_disabled` resolves command categories via `command_category`), `check_channel`, `check_target_permission`, `has_staff_role`, `log_action` (posts to the `log_channel` saved by `.configure`; accepts `ctx=None` plus `guild=` for automated actions such as mute expiry). |
 | `economyHelperFuncs.py` | `get_user`, inventory/tool/consumable normalisation, `get_balance`/`add_balance`/`subtract_balance`, `parse_amount`/`parse_time`/`add_suffix`, investment math, and the monthly-rewards helpers (`get_monthly_rewards_doc`, `increment_monthly_goal`, `check_and_award_monthly_rewards`). |
 | `xpHelperFuncs.py` | The `xp_earn` decorator (works on plain functions and on Cog methods), `on_command_completion`, `BADGES`, badge role management and `check_and_award_badges`. |
 | `duckMemoryHelperFuncs.py` | DuckGPT's long term memory: `parse_memory_request` spots "remember that ...", "call me ...", "forget ..." requests, `is_private_info` / `is_unsuitable` keep personal info and non family friendly words out of the duck's memory and replies. Pure functions, no Discord or database access. |
 | `mathHelperFuncs.py` | DuckGPT's exact math: `find_math` (arithmetic, word numbers, roots, logs, trig, lists, percentages, yes/no number questions, unit conversions), `math_note` for the prompt and `correct_math` to replace wrong answers. Pure functions, no Discord or database access. |
 | `errors.py` | `unwrap_command_error`, `is_discord_service_unavailable_error`, command-syntax / did-you-mean helpers, `handle_command_error` / `handle_app_command_error` (the old global handler bodies, taking `bot` as a parameter), `send_hybrid_error`, `is_prefix`. |
+| `christmas.py` | The whole Christmas theme: greetings, the +30% coins and DuckGPT's festive mood. Imports nothing from `core/`. See [Christmas theme](#christmas-theme). |
 
 Import order inside `core/` is a strict DAG and is enforced by `tests/test_cog_loading.py`:
 
@@ -356,7 +359,7 @@ and (where it owns background loops) an `on_ready` listener that starts them onc
 |---|---|
 | `guildcfg.py` (`GuildConfig`) | `configure`/`config`, `editconfig`, `viewconfig`, `resetconfig`, `setprefix`, `disable`/`enable`/`listdisabled` (a command name, an alias, or one of the categories in `core/config.py`'s `COMMAND_CATEGORIES`: `economy`, `moderation`, `duckgpt`, `general`; `enable`/`disable`/`listdisabled`/`override`/`help` can never be disabled), `maintenance`, `testwelcome`, `testboost`; `on_guild_join` (default prefix + badge roles), the welcome message and boost thank-you (`on_member_join`, boost system messages in `on_message`), badge roles on `on_ready`. |
 | `staff_management.py` (`StaffManagement`) | `staff`, `unstaff`, `viewperms` (+ views/modal), `blacklist`, `whitelist`. |
-| `vanity_invites.py` (`VanityInvites`) | `vanityroles`, `promoters`, `resetpromoters`, `invitechannel`, `invites`, `removeinvites`, `inviteleaderboard`, `resetinvites`; the rate-limited invite fetch queue, invite cache loops, invite attribution on join/leave, and the vanity status polling loop (`on_presence_update`). |
+| `vanity_invites.py` (`VanityInvites`) | `vanityroles`, `promoters`, `resetpromoters` (prefix only), `invitechannel`, `invites`, `removeinvites`, `inviteleaderboard`, `resetinvites`; the rate-limited invite fetch queue, invite cache loops, invite attribution on join/leave, and the vanity status polling loop (`on_presence_update`). |
 | `moderation.py` (`Moderation`) | `kick`, `ban`, `unban`, `mute`, `unmute`, `warn`, `clearwarns`, `purge`, `slowmode`, `say`, `userinfo`, `performance`, `modview` (+ views/modals), `reactionrole` (+ raw reaction listeners); Muted role setup and mute re-application on `on_ready`/`on_member_join`, the mute-expiry and Muted-role permission loops. |
 | `tickets.py` (`Tickets`) | The full ticket system: `ticketsetup`, `ticketpanel`, `ticketaddbutton`, `ticketremovebutton`, `ticketeditbutton`, `ticketdeletepanel`, `ticketlist`, `ticketclose`, `ticketforceclose`, `transcript`, `transcriptsearch`, `transcriptlist`, `ticketadduser`, `ticketremoveuser`, `ticketsync`, all panel views/modals, persistent panel views on `on_ready`, and the plain-text `confirm`/`cancel` close flow in `on_message`. |
 | `giveaways_polls.py` (`GiveawaysPolls`) | `giveaway` (slash-only form: prize, winners, duration, optional required roles and `role\|bonus` bonus-entry roles), `reroll`, `draw`, `poll` (form for slash, step-by-step wizard for prefix), `roles`/`roleadd`/`roleremove`, `addmoney`/`removemoney`, `drop`; giveaway resumption after restarts, poll restore/close loop, drop expiry loop, reminder loop, persistent role-claim and drop-claim views. Running giveaways are tracked in `ACTIVE_GIVEAWAYS` so `draw` finishes one through its live view (cancelling the timer, removing the buttons, announcing once); winners are drawn ticket-weighted without replacement by `pick_winners`. |
@@ -366,6 +369,7 @@ and (where it owns background loops) an `on_ready` listener that starts them onc
 | `games_gambling.py` (`GamesGambling`) | `coinflip`, `duckroll`, `lottery`, `doorgame`, `mines`, `ducktowers`, `riddle`, `duckquiz` (+ all game views). |
 | `fun.py` (`Fun`) | `slap`, `duckfact`, `duck`, `quote`, `afk`, `quackcount`, `quacktop`; AFK detection/removal and quack counting in `on_message`. |
 | `duckgpt.py` (`DuckGPT`) | Local AI model calls with Gemini fallback (client rotation and generation), the @mention trigger in `on_message`, immediate and long term memory, the memory cleanup loops (every 10 minutes and daily). |
+| `qotd.py` (`Qotd`) | `qotd` (staff with the config permission): the first use walks through the setup (channel, time and timezone, how often, role to ping, threads), later uses show the settings with buttons to change them and when the next question goes out; the 30 second scheduler loop that posts the questions. |
 | `stickynotes.py` (`StickyNotes`) | `stickynote`, `unstickynote`, repost-on-new-message, initial repost on `on_ready`, the repost-if-deleted loop. |
 | `info.py` (`Info`) | `serverinfo`, `tutorial`, `help`. |
 | `admin.py` (`Admin`) | `stop`, `override`, `onetime`, `restore`, `disableonetime`, `debug`; one-time channel enforcement in `on_message` (no public announcement in the channel: each used one time message is logged to the log channel instead); the watchdog `write_heartbeat` loop. |
@@ -465,6 +469,18 @@ and logs the problem rather than hanging cron on a password prompt.
 
 If neither script is set up, the bot still runs fine — `write_heartbeat` is a
 no-op cost (one small file write every 15s) and nothing else depends on it.
+
+## Christmas theme
+
+`core/christmas.py` holds the whole seasonal theme: greetings on every economy command, a festive
+DuckGPT, and +30% on all coins that are earned (never on coins that are only moved, like `give`, `drop`,
+refunds, or your own bet coming back).
+
+- **Turn it off**: set `CHRISTMAS_ENABLED = False` in that file and restart the bot.
+- **Normal gambling payouts, bonus on the rest**: set `BOOST_GAMBLING_WINS = False`.
+- **Remove it**: every other line of the theme ends with `# 🎄 CHRISTMAS`. Delete those lines, the file
+  itself and `tests/test_christmas.py`, then run `ruff format .` and `pytest`. The exact commands are at
+  the top of the file.
 
 ## Development tips
 

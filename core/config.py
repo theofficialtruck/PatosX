@@ -433,6 +433,7 @@ STAFF_HELP_COMMANDS = {
     "restore",
     "disableonetime",
     "performance",
+    "qotd",
 }
 # Commands shown in the economy section of the help embed
 ECONOMY_HELP_COMMANDS = {

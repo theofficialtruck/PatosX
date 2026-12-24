@@ -331,7 +331,8 @@ class VanityInvites(commands.Cog):
         msg = await ctx.send(embed=view.make_embed(), view=view)
         view.message = msg
 
-    @commands.hybrid_command(name="resetpromoters", description="Clear all users from the vanity role. Staff only.")
+    # Prefix only, like the other reset commands: Discord allows 100 slash commands and the bot uses all of them.
+    @commands.command(name="resetpromoters", description="Clear all users from the vanity role. Staff only.")
     @perms.staffperm("vanity")
     @perms.staff_only()
     async def resetpromoters(self, ctx):

@@ -35,6 +35,7 @@ from discord import (
 )
 from discord.ext import commands
 
+from core import christmas as xmas  # 🎄 CHRISTMAS
 from core import config as cfg
 from core import economyHelperFuncs as econ
 from core import errors, state
@@ -123,9 +124,12 @@ class DoorGameButton(discord.ui.View):
         win_chance = max(100 - (lose_chance + half_chance), 5)
         weighted_outcomes = ["x3"] * win_chance + ["0.5x"] * half_chance + ["0x"] * lose_chance
         outcome = random.choice(weighted_outcomes)
+        bonus = 0  # 🎄 CHRISTMAS
         if outcome == "x3":
-            await econ.add_balance(int(self.uid), int(self.guild_id), self.bet * 3)
-            self.current_balance += self.bet * 3
+            winnings = self.bet * 3
+            winnings, bonus = xmas.boost(winnings, self.bet, gambling=True)  # 🎄 CHRISTMAS
+            await econ.add_balance(int(self.uid), int(self.guild_id), winnings)
+            self.current_balance += winnings
             result_text = f"🎉 **Door {chosen_door} tripled your bet!**\nYou now have `{econ.add_suffix(self.current_balance)}` coins!"
             color = 5111640
         elif outcome == "0.5x":
@@ -156,6 +160,7 @@ class DoorGameButton(discord.ui.View):
                 title=f"🚪 Door {self.current_door}/{self.total_doors} Result", description=result_text, color=color
             )
             embed.add_field(name="Final Result", value=final_msg, inline=False)
+            xmas.add_note(embed, bonus)  # 🎄 CHRISTMAS
             embed.set_footer(text=f"Played by {interaction.user.name}")
             self.stop()
             await interaction.edit_original_response(embed=embed, view=self)
@@ -170,6 +175,7 @@ class DoorGameButton(discord.ui.View):
             color=16753920,
         )
         next_embed.add_field(name="Current Balance", value=f"🪙 `{econ.add_suffix(self.current_balance)}`", inline=True)
+        xmas.add_note(next_embed, bonus)  # 🎄 CHRISTMAS
         next_embed.set_footer(text="It gets harder each door...")
         await interaction.edit_original_response(embed=next_embed, view=next_view)
 
@@ -290,6 +296,7 @@ class MinesButtons(ui.View):
         self.has_cashed_out = True
         multi = round(calculate_mines_multiplier(self.bombs, self.usersafes, self.house_edge), 2)
         winnings = round(self.bet * multi)
+        winnings, bonus = xmas.boost(winnings, self.bet, gambling=True)  # 🎄 CHRISTMAS
         await econ.update_user_balance(interaction.user.id, interaction.guild.id, winnings)
         await inc_player(str(interaction.user.id), {"games_played": 1, "games_won": 1})
         embed = Embed(color=5767002, title=f":bomb: {self.bombs} Mines Cashed Out")
@@ -299,6 +306,7 @@ class MinesButtons(ui.View):
             name="Stats",
             value=f"💎 Bet: {format_with_suffix(self.bet)}\n💰 Winnings: {format_with_suffix(winnings)}\n📈 Multiplier: {multi}x\n⏱ Next Click: {format_with_suffix(next_winnings)}",
         )
+        xmas.add_note(embed, bonus)  # 🎄 CHRISTMAS
         self.exploded = True
         self.setup_buttons()
         await self.message.edit(embed=embed, view=self)
@@ -555,6 +563,7 @@ class DuckTowersView(discord.ui.View):
             return
         self.has_cashed_out = True
         winnings = round(self.bet * self.multi)
+        winnings, bonus = xmas.boost(winnings, self.bet, gambling=True)  # 🎄 CHRISTMAS
         await econ.add_balance(interaction.user.id, self.ctx.guild.id, winnings)
         await add_bet(str(interaction.user.id), self.bet, winnings)
         await update_game_stats(str(interaction.user.id), "win")
@@ -566,6 +575,7 @@ class DuckTowersView(discord.ui.View):
             description=f"**Bet:** {econ.add_suffix(self.bet)}\n**Winnings:** {econ.add_suffix(winnings)}\n**Multiplier:** {self.multi}x",
             color=65280,
         )
+        xmas.add_note(embed, bonus)  # 🎄 CHRISTMAS
         embed.set_footer(text="Thanks for playing!")
         await self.message.edit(embed=embed, view=self)
 
@@ -761,6 +771,8 @@ class QuizView(discord.ui.View):
 class GamesGambling(commands.Cog):
     """Gambling and skill minigames: coinflip, duckroll, lottery, doorgame, mines, ducktowers, riddle, duckquiz."""
 
+    cog_before_invoke = xmas.cog_before_invoke  # 🎄 CHRISTMAS
+
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
@@ -792,8 +804,10 @@ class GamesGambling(commands.Cog):
             )
         won = random.random() < adjusted_chance
         if won:
+            amount, bonus = xmas.boost(amount, gambling=True)  # 🎄 CHRISTMAS
             await econ.add_balance(ctx.author.id, ctx.guild.id, amount)
             msg = f"🎉 You won {amount} coins from flipping a coin!"
+            msg += xmas.note(bonus)  # 🎄 CHRISTMAS
             await ctx.send(msg)
             await xp.increment_badge_counter(str(ctx.guild.id), str(ctx.author.id), "coinflip_wins")
             await xp.increment_badge_counter(str(ctx.guild.id), str(ctx.author.id), "coinflip_win_streak")
@@ -834,8 +848,11 @@ class GamesGambling(commands.Cog):
                 return await ctx.send("❌ You don't have enough coins to play duckroll! (Need at least 150)")
             roll = random.randint(1, 100)
             if roll > 50 and guess == "high" or (roll < 50 and guess == "low"):
-                await econ.add_balance(ctx.author.id, ctx.guild.id, bet_amount)
-                msg = f"🦆 You rolled **{roll} ducks**!\n✅ Correct guess! You won **{bet_amount} coins** 🎉"
+                winnings = bet_amount
+                winnings, bonus = xmas.boost(winnings, gambling=True)  # 🎄 CHRISTMAS
+                await econ.add_balance(ctx.author.id, ctx.guild.id, winnings)
+                msg = f"🦆 You rolled **{roll} ducks**!\n✅ Correct guess! You won **{winnings} coins** 🎉"
+                msg += xmas.note(bonus)  # 🎄 CHRISTMAS
                 await ctx.send(msg)
             elif roll == 50:
                 await ctx.send("🦆 You rolled exactly **50 ducks**!\n🤷 It's a draw. No win, no loss.")
@@ -893,8 +910,10 @@ class GamesGambling(commands.Cog):
         await state.economy_col.update_one({"_id": user_id}, {"$set": {"wallet": data["wallet"]}})
         win = random.random() <= chance
         if win:
+            jackpot, bonus = xmas.boost(jackpot, gambling=True)  # 🎄 CHRISTMAS
             await econ.add_balance(ctx.author.id, ctx.guild.id, jackpot)
             msg = f"🎉 You hit the jackpot and won **{jackpot} coins**!"
+            msg += xmas.note(bonus)  # 🎄 CHRISTMAS
             await ctx.send(msg)
         else:
             await ctx.send("😢 No luck this time. Better luck next draw!")
@@ -1106,10 +1125,13 @@ class GamesGambling(commands.Cog):
 
             if _riddle_answer_matches(answer_msg.content, riddle_data["answers"]):
                 reward = random.randint(min_reward, max_reward)
+                reward, bonus = xmas.boost(reward)  # 🎄 CHRISTMAS
                 await econ.add_balance(ctx.author.id, ctx.guild.id, reward)
                 await econ.increment_monthly_goal(str(ctx.guild.id), str(ctx.author.id), "riddles_solved", 1)
                 await econ.check_and_award_monthly_rewards(ctx, ctx.guild, ctx.author)
-                await ctx.send(f"✅ Correct! You earned **{reward} coins**! 🎉")
+                msg = f"✅ Correct! You earned **{reward} coins**! 🎉"
+                msg += xmas.note(bonus)  # 🎄 CHRISTMAS
+                await ctx.send(msg)
                 fresh_data = await econ.get_user(ctx, ctx.guild.id, ctx.author.id)
                 await xp.check_and_award_badges(ctx, ctx.guild, ctx.author, fresh_data)
             else:

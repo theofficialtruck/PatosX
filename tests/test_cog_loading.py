@@ -96,6 +96,7 @@ EXPECTED_COMMANDS = {
     "poll",
     "promoters",
     "purge",
+    "qotd",
     "quackcount",
     "quacktop",
     "quote",
@@ -172,7 +173,7 @@ def _imports(path: Path) -> set[str]:
 def test_discover_cogs_skips_templates():
     names = main.discover_cogs()
     assert "cogs._base_cog" not in names
-    assert len(names) == 16
+    assert len(names) == 17
 
 
 @pytest.mark.asyncio
@@ -185,6 +186,14 @@ async def test_every_extension_loads_and_every_command_survived(bot):
         await bot.unload_extension(extension)
     assert not bot.cogs
     assert not bot.commands
+
+
+async def test_slash_commands_stay_within_discords_limit(bot):
+    """Discord refuses to sync more than 100 slash commands, which would break all of them."""
+    await main.load_all_cogs(bot)
+    slash = [command.name for command in bot.tree.get_commands()]
+    assert "qotd" in slash
+    assert len(slash) <= 100
 
 
 def test_only_main_dispatches_commands():

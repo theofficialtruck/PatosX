@@ -29,6 +29,7 @@ from discord import (
 from discord.ext import commands
 from discord.ui import Button, Select, View
 
+from core import christmas as xmas  # 🎄 CHRISTMAS
 from core import config as cfg
 from core import economyHelperFuncs as econ
 from core import permsHelperFuncs as perms
@@ -116,6 +117,7 @@ class LeaderboardView(discord.ui.View):
             users.append((uid, int(doc.get("xp", 0))))
         self._xp_users = users
 
+    @xmas.festive  # 🎄 CHRISTMAS
     async def render(self) -> discord.Embed:
         if self.mode == "xp":
             if self._xp_users is None:
@@ -257,6 +259,8 @@ class Economy(commands.Cog):
     """Core economy commands: balance, daily, beg, bank transfers, giving, selling, investments,
     passive mode, leaderboards, badges and monthly rewards display."""
 
+    cog_before_invoke = xmas.cog_before_invoke  # 🎄 CHRISTMAS
+
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
@@ -366,6 +370,7 @@ class Economy(commands.Cog):
                 reward = 300
             else:
                 reward = 50 * current_streak
+            reward, bonus = xmas.boost(reward)  # 🎄 CHRISTMAS
             await econ.add_balance(ctx.author.id, ctx.guild.id, reward)
             saved_streak = current_streak + 1 if current_streak == 0 else current_streak
             await state.economy_col.update_one(
@@ -384,12 +389,15 @@ class Economy(commands.Cog):
                 inline=True,
             )
             next_streak = current_streak + 1 if current_streak > 0 else 1
-            embed.add_field(name="📈 Next Reward", value=f"**{50 * min(next_streak, 30)}** coins", inline=True)
+            next_reward = 50 * min(next_streak, 30)
+            next_reward, _ = xmas.boost(next_reward)  # 🎄 CHRISTMAS
+            embed.add_field(name="📈 Next Reward", value=f"**{next_reward}** coins", inline=True)
             progress = current_streak / 30
             progress_bar = "🟦" * int(progress * 10) + "⬜" * (10 - int(progress * 10))
             embed.add_field(
                 name="📊 Monthly Progress", value=f"{progress_bar} ({current_streak}/30 days)", inline=False
             )
+            xmas.add_note(embed, bonus)  # 🎄 CHRISTMAS
             if current_streak == 0:
                 embed.set_footer(text="🌟 Welcome bonus! Keep claiming daily for bigger rewards!")
             elif current_streak == 1:
@@ -461,6 +469,7 @@ class Economy(commands.Cog):
                     {"_id": f"{ctx.guild.id}-{ctx.author.id}"}, {"$set": {"inventory": inventory}}, upsert=True
                 )
             donor = random.choice(cfg.BEG_DONORS)
+            amount, bonus = xmas.boost(amount)  # 🎄 CHRISTMAS
             await econ.add_balance(ctx.author.id, ctx.guild.id, amount)
             effective_beg_ts = now - timedelta(seconds=nitro_reduction_seconds)
             await state.economy_col.update_one(
@@ -470,6 +479,7 @@ class Economy(commands.Cog):
             msg = f"🙇 {donor} was kind enough to donate **{amount} coins** to you!"
             if cookie:
                 msg += f"\n🍪 **{cookie['name']} consumed!** {cookie['blurb']}"
+            msg += xmas.note(bonus)  # 🎄 CHRISTMAS
             await ctx.send(msg)
         except Exception as e:
             print(f"[ERROR] beg command: {type(e).__name__} - {e}")
@@ -697,6 +707,7 @@ class Economy(commands.Cog):
                 embed.add_field(
                     name=f"{goal['emoji']} {goal['title']}", value=f"{goal['description']}\n{status}", inline=False
                 )
+            embed.description += xmas.goals_note()  # 🎄 CHRISTMAS
             embed.set_footer(text=f"Earned this month: {total_claimed_coins} coins")
             await ctx.send(embed=embed)
         except Exception as e:
@@ -779,6 +790,7 @@ class Economy(commands.Cog):
             else:
                 item_name = " ".join(item_parts)
             total_gain = 0
+            principal = 0  # 🎄 CHRISTMAS
             sold_items = []
             prices = {
                 "rabbit": 200,
@@ -822,6 +834,7 @@ class Economy(commands.Cog):
                 for inv in investments:
                     current_value = await econ.calculate_investment_value(inv)
                     total_gain += current_value
+                    principal += xmas.principal(inv, current_value)  # 🎄 CHRISTMAS
                     sold_items.append(
                         f"Investment in {inv['company']} (ID: {inv['_id']}, {inv['amount']} -> {current_value})"
                     )
@@ -829,6 +842,7 @@ class Economy(commands.Cog):
                 if total_gain == 0:
                     ctx._skip_xp_award = True
                     return await confirm_msg.edit(content="❌ You had nothing to sell.", embed=None, view=None)
+                total_gain, bonus = xmas.boost(total_gain, principal)  # 🎄 CHRISTMAS
                 await state.economy_col.update_one(
                     {"_id": user_id}, {"$set": {"wallet": wallet + total_gain, "inventory": inventory}}
                 )
@@ -836,6 +850,8 @@ class Economy(commands.Cog):
                     title="💸 Sell Summary", description=sell_summary_text(sold_items), color=discord.Color.gold()
                 )
                 embed.add_field(name="Total Earned", value=f"🪙 {total_gain}", inline=False)
+                xmas.add_note(embed, bonus)  # 🎄 CHRISTMAS
+                xmas.decorate(embed)  # 🎄 CHRISTMAS
                 await confirm_msg.edit(content=None, embed=embed, view=None)
                 return
             elif item_name in ["inventory", "inv"]:
@@ -851,6 +867,7 @@ class Economy(commands.Cog):
                 for inv in investments:
                     current_value = await econ.calculate_investment_value(inv)
                     total_gain += current_value
+                    principal += xmas.principal(inv, current_value)  # 🎄 CHRISTMAS
                     sold_items.append(
                         f"Investment in {inv['company']} (ID: {inv['_id']}, {inv['amount']} -> {current_value})"
                     )
@@ -863,6 +880,7 @@ class Economy(commands.Cog):
                     if inv["company"].lower() == item_name or str(inv["_id"]) == item_name:
                         current_value = await econ.calculate_investment_value(inv)
                         total_gain += current_value
+                        principal += xmas.principal(inv, current_value)  # 🎄 CHRISTMAS
                         sold_items.append(
                             f"Investment in {inv['company']} (ID: {inv['_id']}, {inv['amount']} -> {current_value})"
                         )
@@ -894,6 +912,7 @@ class Economy(commands.Cog):
                     sold_items.append(f"{amount}x {item_name} ({price_each} each)")
             if total_gain == 0:
                 return await ctx.send("❌ You have nothing to sell.")
+            total_gain, bonus = xmas.boost(total_gain, principal)  # 🎄 CHRISTMAS
             await state.economy_col.update_one(
                 {"_id": user_id}, {"$set": {"wallet": wallet + total_gain, "inventory": inventory}}
             )
@@ -901,6 +920,7 @@ class Economy(commands.Cog):
                 title="💸 Sell Summary", description=sell_summary_text(sold_items), color=discord.Color.gold()
             )
             embed.add_field(name="Total Earned", value=f"🪙 {total_gain}", inline=False)
+            xmas.add_note(embed, bonus)  # 🎄 CHRISTMAS
             await ctx.send(embed=embed)
         except Exception as e:
             await ctx.send("⚠️ Something went wrong while selling.")
